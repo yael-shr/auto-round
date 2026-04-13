@@ -51,7 +51,13 @@ def apply_quant_scheme(
         if isinstance(layer_scheme, str):
             layer_scheme = asdict(preset_name_to_scheme(layer_scheme))
 
-        module = get_module(model, name)
+        try:
+            module = model.get_submodule(name)
+        except (AttributeError, KeyError):
+            module = get_module(model, name)
+            
+        if module is None:
+            continue       
         for key, value in layer_scheme.items():
             setattr(module, key, value)
 
@@ -101,7 +107,13 @@ def compute_avg_bits_for_scheme(
     total_quantized_bits = 0
 
     for name in quant_layer_names:
-        module = get_module(model, name)
+        try:
+            module = model.get_submodule(name)
+        except (AttributeError, KeyError):
+            module = get_module(model, name)
+            
+        if module is None:
+            continue  
         # if isinstance(module,torch.nn.Embedding):
         #     continue
         if not hasattr(module, "weight"):

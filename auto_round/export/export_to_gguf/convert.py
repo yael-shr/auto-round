@@ -246,7 +246,11 @@ def _quant_data(cls, data_torch, data_qtype, name, modify_name, new_name, bid, d
         layer_name = name[: -len(suffix)]
     else:
         layer_name = name
-    module = get_module(cls.model, layer_name)
+        
+    try:
+        module = cls.model.get_submodule(layer_name)
+    except (AttributeError, KeyError):
+        module = get_module(cls.model, layer_name)
     kwargs = {
         "scale": None,
         "zp": None,
@@ -614,7 +618,10 @@ def prepare_tensors(cls):
                 # for deepseek v2
                 if name.endswith("kv_b_proj.weight") and cls.model_arch.name == "DEEPSEEK2":
                     layer_name = name[: -len(".weight")]
-                    module = get_module(cls.model, layer_name)
+                    try:
+                        module = cls.model.get_submodule(layer_name)
+                    except (AttributeError, KeyError):
+                        module = get_module(cls.model, layer_name)
                     n_head_kv = cls.hparams["num_key_value_heads"]
                     v_head_dim = cls.hparams["v_head_dim"]
                     qk_nope_head_dim = cls.hparams["qk_nope_head_dim"]
@@ -679,7 +686,12 @@ def prepare_tensors(cls):
             for weight_name in clean_weight_list:
                 if cls.model_arch == gguf.MODEL_ARCH.GEMMA:
                     continue
-                module = get_module(cls.model, ".".join(weight_name.split(".")[:-1]))
+                 # מחלצים את הנתיב לשכבה
+                target_path = ".".join(weight_name.split(".")[:-1])
+                try:
+                    module = cls.model.get_submodule(target_path)
+                except (AttributeError, KeyError):
+                    module = get_module(cls.model, target_path)
                 for key in ["scale", "zp", "d_scale", "wmin", "d_wmin", "imatrix"]:
                     if hasattr(module, key):
                         setattr(module, key, None)
